@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler"
+import { compilePdf } from "./compile.js"
+import { compilePdfAsync } from "./render-async.js"
 import { DisabledMarkdownFeatureError, markdownToTypst } from "./md-to-typst.js"
 import { extractFrontmatter } from "./frontmatter.js"
 import { themes, cleanTheme, createTheme, type Brand, type Theme, type DocumentMeta } from "./theme.js"
@@ -87,26 +88,25 @@ export function renderPdf(markdown: string, options: RenderOptions = {}): Uint8A
   return compilePdf(markdownToTypstSource(markdown, options), options)
 }
 
-// A workspace that exists only in memory: files mapped into it are the only ones a document can reach.
-const VIRTUAL_WORKSPACE = "/pluma-virtual"
-
-function compilePdf(
-  source: string,
-  options: Pick<RenderOptions, "root" | "fontPaths" | "pdfTags"> & { virtualFiles?: Record<string, Uint8Array> },
-): Uint8Array {
-  const virtualFiles = Object.entries(options.virtualFiles ?? {})
-  const workspace = virtualFiles.length ? VIRTUAL_WORKSPACE : options.root
-  const compiler = NodeCompiler.create({
-    ...(workspace ? { workspace } : {}),
-    ...(options.fontPaths?.length ? { fontArgs: [{ fontPaths: options.fontPaths }] } : {}),
-  })
+/**
+ * Same output as {@link renderPdf}, but the Typst compilation runs on a worker
+ * thread, so the event loop keeps serving requests while the PDF is built.
+ * The Markdown is still converted on the calling thread (cheap); `theme` may
+ * be a custom object. One worker is started on first use and reused; jobs run
+ * one at a time, in order. The worker does not keep the process alive when
+ * idle. Call {@link closeRenderWorker} to stop it explicitly.
+ */
+export function renderPdfAsync(markdown: string, options: RenderOptions = {}): Promise<Uint8Array> {
+  let source: string
   try {
-    for (const [name, data] of virtualFiles) compiler.mapShadow(`${VIRTUAL_WORKSPACE}/${name}`, Buffer.from(data))
-    return compiler.pdf({ mainFileContent: source }, options.pdfTags === false ? { pdfTags: false } : undefined)
-  } finally {
-    compiler.evictCache(0)
+    source = markdownToTypstSource(markdown, options)
+  } catch (error) {
+    return Promise.reject(error)
   }
+  return compilePdfAsync(source, { root: options.root, fontPaths: options.fontPaths, pdfTags: options.pdfTags })
 }
+
+export { closeRenderWorker } from "./render-async.js"
 
 const BRAND_KEYS = new Set(["fonts", "colors", "page", "footer"])
 const FONT_KEYS = new Set(["body", "heading", "mono", "size"])

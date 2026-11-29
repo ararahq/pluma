@@ -118,6 +118,14 @@ writeFileSync("hello.pdf", pdf)
 
 `renderPdf` is synchronous and returns a `Uint8Array` — write it to disk, stream it in an HTTP response, attach it to an email.
 
+In a server, use `renderPdfAsync` (same options, same bytes): the Typst compilation runs on a worker thread, so the event loop keeps serving requests while the PDF is built.
+
+```ts
+import { renderPdfAsync } from "@ararahq/pluma"
+
+const pdf = await renderPdfAsync(markdown, { brand })
+```
+
 ## Document metadata
 
 YAML frontmatter becomes the document header:
@@ -290,6 +298,8 @@ const { pdf, pageCount } = renderPdfCloudSafe(markdown, {
 ```ts
 import {
   renderPdf,               // (markdown, options?) => Uint8Array
+  renderPdfAsync,          // (markdown, options?) => Promise<Uint8Array>, compiled on a worker thread
+  closeRenderWorker,       // () => Promise<void>, stops that worker
   renderPdfCloudSafe,      // restricted hosted wrapper => { pdf, pageCount }
   readPdf,                 // PDF path/bytes => Markdown + pages + metadata
   readPdfPages,            // async page iterator

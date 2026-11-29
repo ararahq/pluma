@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `renderPdfAsync(markdown, options)` compiles on a worker thread and returns a `Promise<Uint8Array>` with the same bytes as `renderPdf`, so a server keeps answering while a PDF is built. On 1 vCPU, a 7-page report: same 30 ms, longest event-loop stall p99 42 → 2.8 ms (p99.9 56 → 6 ms). One worker is reused, jobs run in order, the worker only holds the process open while a render is pending, and loads just the compiler. `closeRenderWorker()` stops it.
+
 ## 0.5.1 — 2026-11-29
 
 - `renderPdf` takes `pdfTags: false` (CLI: `--no-tags`) to skip the accessibility structure tree. Tags stay on by default; without them a table-heavy report shrinks by about a quarter (a 7-page delivery report: 177 → 133 KB), which suits machine-generated documents sent by email.

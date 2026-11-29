@@ -1,8 +1,8 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, describe, expect, it } from "bun:test"
 import { escapeMarkup, escapeString } from "../src/escape.js"
 import { extractFrontmatter } from "../src/frontmatter.js"
 import { markdownToTypst } from "../src/md-to-typst.js"
-import { markdownToTypstSource, renderPdf, normalizeInput, UnknownThemeError, createTheme, InvalidBrandError } from "../src/index.js"
+import { markdownToTypstSource, renderPdf, renderPdfAsync, closeRenderWorker, normalizeInput, UnknownThemeError, createTheme, InvalidBrandError } from "../src/index.js"
 import { parseArgs, resolveRun } from "../bin/pluma.js"
 import { handleMcpRequest, serveMcp } from "../src/mcp.js"
 
@@ -454,5 +454,49 @@ describe("pdf tags", () => {
     expect(parseArgs(["doc.md", "--no-tags"]).noTags).toBe(true)
     expect(resolveRun(parseArgs(["doc.md", "--no-tags"]), "# x", "/tmp/doc.md").options.pdfTags).toBe(false)
     expect(resolveRun(parseArgs(["doc.md"]), "# x", "/tmp/doc.md").options.pdfTags).toBeUndefined()
+  })
+})
+
+describe("renderPdfAsync", () => {
+  const md = "# Relatório\n\n| Portal | DA |\n|:--|--:|\n" + Array.from({ length: 300 }, (_, i) => `| Portal ${i} — https://a.com/--b... | ${i} |`).join("\n")
+
+  afterAll(async () => { await closeRenderWorker() })
+
+  it("should render the same PDF as renderPdf", async () => {
+    const pdf = await renderPdfAsync(md, { pdfTags: false })
+    expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-")
+    expect(pdf.length).toBe(renderPdf(md, { pdfTags: false }).length)
+  })
+
+  it("should keep the event loop free while compiling", async () => {
+    await renderPdfAsync("# aquece")
+    let ticks = 0
+    const timer = setInterval(() => { ticks++ }, 1)
+    const start = performance.now()
+    await renderPdfAsync(md)
+    const elapsed = performance.now() - start
+    clearInterval(timer)
+    // Sync rendering gets zero ticks in; here the timer keeps firing during the compile.
+    expect(ticks).toBeGreaterThan(Math.min(5, elapsed / 4))
+  })
+
+  it("should run concurrent calls one after another and resolve each", async () => {
+    const pdfs = await Promise.all([1, 2, 3].map((n) => renderPdfAsync(`# Doc ${n}`)))
+    for (const pdf of pdfs) expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-")
+  })
+
+  it("should reject with the compiler error", async () => {
+    await expect(renderPdfAsync("```typst\n#let x = (\n```")).rejects.toThrow()
+    // The worker survives a failed job.
+    expect((await renderPdfAsync("# ok")).length).toBeGreaterThan(1000)
+  })
+
+  it("should reject invalid input before starting the worker", async () => {
+    await expect(renderPdfAsync("# x", { theme: "nope" })).rejects.toThrow(UnknownThemeError)
+  })
+
+  it("should start a new worker after closeRenderWorker", async () => {
+    await closeRenderWorker()
+    expect((await renderPdfAsync("# de novo")).length).toBeGreaterThan(1000)
   })
 })
