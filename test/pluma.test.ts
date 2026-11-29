@@ -1,10 +1,11 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, describe, expect, it } from "bun:test"
 import { escapeMarkup, escapeString } from "../src/escape.js"
 import { extractFrontmatter } from "../src/frontmatter.js"
 import { markdownToTypst } from "../src/md-to-typst.js"
-import { markdownToTypstSource, renderPdf, normalizeInput, UnknownThemeError, createTheme, InvalidBrandError } from "../src/index.js"
+import { markdownToTypstSource, renderPdf, renderPdfAsync, closeRenderWorker, normalizeInput, UnknownThemeError, createTheme, InvalidBrandError } from "../src/index.js"
 import { parseArgs, resolveRun } from "../bin/pluma.js"
 import { handleMcpRequest, serveMcp } from "../src/mcp.js"
+import { workerExecArgv } from "../src/render-async.js"
 
 describe("escape", () => {
   it("should escape typst markup specials", () => {
@@ -454,5 +455,92 @@ describe("pdf tags", () => {
     expect(parseArgs(["doc.md", "--no-tags"]).noTags).toBe(true)
     expect(resolveRun(parseArgs(["doc.md", "--no-tags"]), "# x", "/tmp/doc.md").options.pdfTags).toBe(false)
     expect(resolveRun(parseArgs(["doc.md"]), "# x", "/tmp/doc.md").options.pdfTags).toBeUndefined()
+  })
+})
+
+describe("renderPdfAsync", () => {
+  const md = "# Relatório\n\n| Portal | DA |\n|:--|--:|\n" + Array.from({ length: 300 }, (_, i) => `| Portal ${i} — https://a.com/--b... | ${i} |`).join("\n")
+
+  afterAll(async () => { await closeRenderWorker() })
+
+  it("should render the same PDF as renderPdf", async () => {
+    const pdf = await renderPdfAsync(md, { pdfTags: false })
+    expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-")
+    expect(pdf.length).toBe(renderPdf(md, { pdfTags: false }).length)
+  })
+
+  it("should keep the event loop free while compiling", async () => {
+    await renderPdfAsync("# aquece")
+    let ticks = 0
+    const timer = setInterval(() => { ticks++ }, 1)
+    const start = performance.now()
+    await renderPdfAsync(md)
+    const elapsed = performance.now() - start
+    clearInterval(timer)
+    // Sync rendering gets zero ticks in; here the timer keeps firing during the compile.
+    expect(ticks).toBeGreaterThan(Math.min(5, elapsed / 4))
+  })
+
+  it("should run concurrent calls one after another and resolve each", async () => {
+    const pdfs = await Promise.all([1, 2, 3].map((n) => renderPdfAsync(`# Doc ${n}`)))
+    for (const pdf of pdfs) expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-")
+  })
+
+  it("should reject with the compiler error", async () => {
+    const failure = await renderPdfAsync("```typst\n#let x = (\n```").catch((e) => e)
+    expect(failure.message).toContain("unclosed delimiter")
+    expect(failure.code).toContain("unclosed delimiter")
+    // The worker survives a failed job.
+    expect((await renderPdfAsync("# ok")).length).toBeGreaterThan(1000)
+  })
+
+  it("should reject invalid input before starting the worker", async () => {
+    await expect(renderPdfAsync("# x", { theme: "nope" })).rejects.toThrow(UnknownThemeError)
+  })
+
+  it("should start a new worker after closeRenderWorker", async () => {
+    await closeRenderWorker()
+    expect((await renderPdfAsync("# de novo")).length).toBeGreaterThan(1000)
+  })
+})
+
+describe("render worker flags", () => {
+  it("should inherit the parent's flags when none are entry-only", () => {
+    expect(workerExecArgv([])).toBeUndefined()
+    expect(workerExecArgv(["--expose-gc", "--max-old-space-size=200"])).toBeUndefined()
+  })
+
+  it("should drop entry-only flags and their values", () => {
+    expect(workerExecArgv(["--input-type=module", "--max-old-space-size=200"])).toEqual(["--max-old-space-size=200"])
+    expect(workerExecArgv(["--expose-gc", "-e", "console.log(1)"])).toEqual(["--expose-gc"])
+    expect(workerExecArgv(["--input-type", "module", "-p", "1+1", "--trace-warnings"])).toEqual(["--trace-warnings"])
+    expect(workerExecArgv(["--eval=1", "--watch", "--conditions=dev"])).toEqual(["--conditions=dev"])
+  })
+})
+
+describe("render entry point", () => {
+  it("should not reach the dataset/context engine or the PDF reader", () => {
+    const { readFileSync } = require("node:fs") as typeof import("node:fs")
+    const { dirname, resolve } = require("node:path") as typeof import("node:path")
+    const seen = new Set<string>()
+    const external = new Set<string>()
+    const walk = (file: string) => {
+      if (seen.has(file)) return
+      seen.add(file)
+      for (const [, spec] of readFileSync(file, "utf8").matchAll(/^(?:import|export)\s[^;]*?from\s+"([^"]+)"/gm)) {
+        if (spec.startsWith(".")) walk(resolve(dirname(file), spec.replace(/\.js$/, ".ts")))
+        else external.add(spec)
+      }
+    }
+    walk(resolve(import.meta.dir, "../src/render.ts"))
+    const local = [...seen].map((f) => f.split("/src/")[1])
+    expect(local.filter((f) => f.startsWith("context/") || f.startsWith("read/"))).toEqual([])
+    expect([...external].filter((d) => !d.startsWith("node:")).sort()).toEqual(["@myriaddreamin/typst-ts-node-compiler", "marked"])
+  })
+
+  it("should export the same render API from the main entry", async () => {
+    const render = await import("../src/render.js")
+    const main = await import("../src/index.js")
+    for (const name of Object.keys(render)) expect((main as Record<string, unknown>)[name]).toBe((render as Record<string, unknown>)[name])
   })
 })

@@ -119,6 +119,12 @@ const pdf: Uint8Array = renderPdf(markdown, {
 })
 ```
 
+Render-only apps can import from `@ararahq/pluma/render` (same render API, no dataset engine loaded).
+
+`renderPdfAsync(markdown, opts): Promise<Uint8Array>` takes the same options and returns the same
+bytes, compiling on a worker thread (use it in servers so the event loop is not blocked).
+`closeRenderWorker()` stops the worker.
+
 Also exported: `markdownToTypstSource(md, opts)` (debug the generated Typst),
 `createTheme(brand)`, `normalizeInput(md)` (strips a wrapping ```markdown fence),
 errors `UnknownThemeError`, `InvalidBrandError` (invalid hex/length values).
