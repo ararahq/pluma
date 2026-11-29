@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `@ararahq/pluma/render`: a light entry point with only the Markdown → PDF API (`renderPdf`, `renderPdfAsync`, `renderPdfCloudSafe`, themes, `markdownToTypstSource`). It skips the dataset/context engine (exceljs, apache-arrow, hyparquet, js-tiktoken) and the PDF reader that the main entry also loads: on 1 vCPU, import 230 → 23 ms and RSS +76 → +23 MB. The main entry exports exactly what it did. `package.json` gains `exports` (with `./*` so existing deep imports keep resolving) and `typesVersions` for TypeScript's `node10` resolution.
+- `renderPdfCloudSafe` takes the page count from the Typst document instead of parsing the PDF it just produced.
+
 - `renderPdfAsync(markdown, options)` compiles on a worker thread and returns a `Promise<Uint8Array>` with the same bytes as `renderPdf`, so a server keeps answering while a PDF is built. On 1 vCPU, a 7-page report: same 30 ms, longest event-loop stall p99 42 → 2.8 ms (p99.9 56 → 6 ms). One worker is reused, jobs run in order, the worker only holds the process open while a render is pending, and loads just the compiler. `closeRenderWorker()` stops it.
 
 ## 0.5.1 — 2026-11-29

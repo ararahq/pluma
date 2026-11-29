@@ -118,6 +118,12 @@ writeFileSync("hello.pdf", pdf)
 
 `renderPdf` is synchronous and returns a `Uint8Array` — write it to disk, stream it in an HTTP response, attach it to an email.
 
+Only rendering? Import from `@ararahq/pluma/render`: same functions, without loading the dataset/context engine (about 10× faster to import, under a third of the memory).
+
+```ts
+import { renderPdfAsync } from "@ararahq/pluma/render"
+```
+
 In a server, use `renderPdfAsync` (same options, same bytes): the Typst compilation runs on a worker thread, so the event loop keeps serving requests while the PDF is built.
 
 ```ts
