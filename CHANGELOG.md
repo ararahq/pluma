@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `compact: true` (CLI: `--compact`) on `renderPdf` and `renderPdfAsync`: lossless compaction into compressed object streams and a compressed xref stream (PDF 1.5). Every object keeps its number and its exact bytes; pages, text, links and accessibility tags are unchanged (checked with qpdf 12, poppler and pluma's own reader, pixel for pixel). The pluma example gets 27% smaller, a 400-row tagged table 84% (402 → 66 KB), a 7-page report 23% (102 → 78 KB) in under a millisecond. With `renderPdfAsync` it runs on the worker thread too. Input the compactor does not recognise (encryption, incremental updates, headers older than 1.5) is returned untouched. Off by default.
+- `compact: true` (CLI: `--compact`) on `renderPdf` and `renderPdfAsync`: lossless compaction into compressed object streams and a compressed xref stream (PDF 1.5). Every object keeps its number and its exact bytes; pages, text, links and accessibility tags are unchanged (checked with qpdf 12, poppler and pluma's own reader, pixel for pixel). The pluma example gets 27% smaller, a 400-row tagged table 84% (393 → 65 KB), a 7-page report 23% (102 → 78 KB) in under a millisecond. With `renderPdfAsync` it runs on the worker thread too. Input the compactor does not recognise (encryption, incremental updates, headers older than 1.5) is returned untouched. Off by default.
 
 ## 0.6.0 — 2026-11-29
 
