@@ -48,6 +48,7 @@ Options (Markdown -> PDF):
   -b, --brand <file>       brand JSON (fonts, colors, logo, footer)
   -f, --fonts <dir>        font directory (repeatable)
       --typst              emit Typst source instead of compiling
+      --no-tags            skip accessibility tags (smaller file)
 
 Options (HTML/URL -> Markdown):
   -o, --output <file>      Markdown output path (default: stdout)
@@ -89,6 +90,7 @@ interface CliArgs {
   noImages?: boolean
   maxTokens?: number
   trustedLocal?: boolean
+  noTags?: boolean
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -106,6 +108,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === "--typst") args.emitTypst = true
     else if (arg === "--json") args.json = true
     else if (arg === "--no-images") args.noImages = true
+    else if (arg === "--no-tags") args.noTags = true
     else if (arg === "--trusted-local") args.trustedLocal = true
     else if (arg === "-o" || arg === "--output") args.output = argv[++i]
     else if (arg === "-t" || arg === "--theme") args.theme = argv[++i]
@@ -171,6 +174,7 @@ export function resolveRun(args: CliArgs, markdown: string, inputPath: string): 
       brand: brandPath ? loadBrand(brandPath) : undefined,
       fontPaths,
       root: brandPath ? dirname(brandPath) : inputDir,
+      ...(args.noTags ? { pdfTags: false } : {}),
     },
   }
 }
