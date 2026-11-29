@@ -5,6 +5,7 @@ import { markdownToTypst } from "../src/md-to-typst.js"
 import { markdownToTypstSource, renderPdf, renderPdfAsync, closeRenderWorker, normalizeInput, UnknownThemeError, createTheme, InvalidBrandError } from "../src/index.js"
 import { parseArgs, resolveRun } from "../bin/pluma.js"
 import { handleMcpRequest, serveMcp } from "../src/mcp.js"
+import { workerExecArgv } from "../src/render-async.js"
 
 describe("escape", () => {
   it("should escape typst markup specials", () => {
@@ -486,7 +487,9 @@ describe("renderPdfAsync", () => {
   })
 
   it("should reject with the compiler error", async () => {
-    await expect(renderPdfAsync("```typst\n#let x = (\n```")).rejects.toThrow()
+    const failure = await renderPdfAsync("```typst\n#let x = (\n```").catch((e) => e)
+    expect(failure.message).toContain("unclosed delimiter")
+    expect(failure.code).toContain("unclosed delimiter")
     // The worker survives a failed job.
     expect((await renderPdfAsync("# ok")).length).toBeGreaterThan(1000)
   })
@@ -498,5 +501,19 @@ describe("renderPdfAsync", () => {
   it("should start a new worker after closeRenderWorker", async () => {
     await closeRenderWorker()
     expect((await renderPdfAsync("# de novo")).length).toBeGreaterThan(1000)
+  })
+})
+
+describe("render worker flags", () => {
+  it("should inherit the parent's flags when none are entry-only", () => {
+    expect(workerExecArgv([])).toBeUndefined()
+    expect(workerExecArgv(["--expose-gc", "--max-old-space-size=200"])).toBeUndefined()
+  })
+
+  it("should drop entry-only flags and their values", () => {
+    expect(workerExecArgv(["--input-type=module", "--max-old-space-size=200"])).toEqual(["--max-old-space-size=200"])
+    expect(workerExecArgv(["--expose-gc", "-e", "console.log(1)"])).toEqual(["--expose-gc"])
+    expect(workerExecArgv(["--input-type", "module", "-p", "1+1", "--trace-warnings"])).toEqual(["--trace-warnings"])
+    expect(workerExecArgv(["--eval=1", "--watch", "--conditions=dev"])).toEqual(["--conditions=dev"])
   })
 })

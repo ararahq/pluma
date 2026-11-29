@@ -20,7 +20,9 @@ port.on("message", ({ id, source, options }: Job) => {
     pdf.set(out)
     port.postMessage({ id, pdf }, [pdf.buffer])
   } catch (error) {
-    const err = error as Error
-    port.postMessage({ id, error: { name: err?.name ?? "Error", message: err?.message ?? String(error) } })
+    // The native compiler error carries its text in `code` ("0: unclosed delimiter") and an empty message.
+    const err = error as Error & { code?: unknown }
+    const code = typeof err?.code === "string" ? err.code : undefined
+    port.postMessage({ id, error: { name: err?.name ?? "Error", message: err?.message || code || String(error), code } })
   }
 })

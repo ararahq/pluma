@@ -20,6 +20,34 @@ function workerUrl(): URL {
   return new URL(`./render-worker${ext}`, import.meta.url)
 }
 
+// Node flags that only make sense for the entry script. Inherited by a worker,
+// they stop it from starting ("--input-type can only be used with string
+// input"). The first group carries a value, inline (--eval=...) or next.
+const ENTRY_FLAGS_WITH_VALUE = new Set(["--eval", "-e", "--print", "-p", "--input-type", "--watch-path"])
+const ENTRY_FLAGS = new Set(["--check", "-c", "--interactive", "-i", "--test", "--watch"])
+
+/**
+ * The parent's Node flags without the entry-only ones, or undefined when there
+ * is nothing to remove (then the worker inherits the flags as Node does by default).
+ */
+export function workerExecArgv(argv: readonly string[]): string[] | undefined {
+  const out: string[] = []
+  let changed = false
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    const name = arg.split("=", 1)[0]
+    if (ENTRY_FLAGS_WITH_VALUE.has(name)) {
+      changed = true
+      if (!arg.includes("=")) i++
+    } else if (ENTRY_FLAGS.has(name)) {
+      changed = true
+    } else {
+      out.push(arg)
+    }
+  }
+  return changed ? out : undefined
+}
+
 function failAll(error: Error): void {
   for (const job of pending.values()) job.reject(error)
   pending.clear()
@@ -27,19 +55,27 @@ function failAll(error: Error): void {
 
 function getWorker(): Worker {
   if (worker) return worker
-  // Workers inherit the parent's Node flags; flags that only make sense for the
-  // entry script (--input-type, --eval, --print) make the worker fail to start.
-  const execArgv = process.execArgv.filter((arg) => !/^(--input-type|--eval|-e$|--print|-p$)/.test(arg))
-  const w = new Worker(workerUrl(), { execArgv })
+  const url = workerUrl()
+  const execArgv = workerExecArgv(process.execArgv)
+  let w: Worker
+  try {
+    w = execArgv ? new Worker(url, { execArgv }) : new Worker(url)
+  } catch (error) {
+    // An explicit execArgv is validated: process-wide flags (--expose-gc,
+    // --inspect...) are refused. The worker does not need them.
+    if ((error as { code?: string })?.code !== "ERR_WORKER_INVALID_EXEC_ARGV") throw error
+    w = new Worker(url, { execArgv: [] })
+  }
   w.unref()
-  w.on("message", (msg: { id: number; pdf?: Uint8Array; error?: { name: string; message: string } }) => {
+  w.on("message", (msg: { id: number; pdf?: Uint8Array; error?: { name: string; message: string; code?: string } }) => {
     const job = pending.get(msg.id)
     if (!job) return
     pending.delete(msg.id)
     if (pending.size === 0) w.unref()
     if (msg.error) {
-      const error = new Error(msg.error.message)
+      const error: Error & { code?: string } = new Error(msg.error.message)
       error.name = msg.error.name
+      if (msg.error.code !== undefined) error.code = msg.error.code
       job.reject(error)
     } else {
       job.resolve(msg.pdf!)
