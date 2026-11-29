@@ -49,6 +49,7 @@ Options (Markdown -> PDF):
   -f, --fonts <dir>        font directory (repeatable)
       --typst              emit Typst source instead of compiling
       --no-tags            skip accessibility tags (smaller file)
+      --compact            lossless compaction (object streams, smaller file)
 
 Options (HTML/URL -> Markdown):
   -o, --output <file>      Markdown output path (default: stdout)
@@ -91,6 +92,7 @@ interface CliArgs {
   maxTokens?: number
   trustedLocal?: boolean
   noTags?: boolean
+  compact?: boolean
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -109,6 +111,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (arg === "--json") args.json = true
     else if (arg === "--no-images") args.noImages = true
     else if (arg === "--no-tags") args.noTags = true
+    else if (arg === "--compact") args.compact = true
     else if (arg === "--trusted-local") args.trustedLocal = true
     else if (arg === "-o" || arg === "--output") args.output = argv[++i]
     else if (arg === "-t" || arg === "--theme") args.theme = argv[++i]
@@ -175,6 +178,7 @@ export function resolveRun(args: CliArgs, markdown: string, inputPath: string): 
       fontPaths,
       root: brandPath ? dirname(brandPath) : inputDir,
       ...(args.noTags ? { pdfTags: false } : {}),
+      ...(args.compact ? { compact: true } : {}),
     },
   }
 }

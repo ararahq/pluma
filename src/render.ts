@@ -26,6 +26,13 @@ export interface RenderOptions {
    * accessibility, which suits machine-generated reports sent by email.
    */
   pdfTags?: boolean
+  /**
+   * Losslessly compact the PDF: dictionaries go into compressed object streams
+   * and the xref table becomes a compressed xref stream (PDF 1.5+). Same pages,
+   * text, links and tags; typically 10–30% smaller, much more on large tagged
+   * tables. Defaults to false.
+   */
+  compact?: boolean
 }
 
 export interface CloudSafeLogo {
@@ -106,7 +113,7 @@ export function renderPdfAsync(markdown: string, options: RenderOptions = {}): P
   } catch (error) {
     return Promise.reject(error)
   }
-  return compilePdfAsync(source, { root: options.root, fontPaths: options.fontPaths, pdfTags: options.pdfTags })
+  return compilePdfAsync(source, { root: options.root, fontPaths: options.fontPaths, pdfTags: options.pdfTags, compact: options.compact })
 }
 
 export { closeRenderWorker } from "./render-async.js"
