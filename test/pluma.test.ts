@@ -434,3 +434,25 @@ describe("mcp server", () => {
     expect(result).toContain("frame exceeds the 2 MiB limit")
   })
 })
+
+describe("pdf tags", () => {
+  const md = "# Report\n\n| Portal | DA |\n|:--|--:|\n" + Array.from({ length: 40 }, (_, i) => `| Portal ${i} | ${i} |`).join("\n")
+  const has = (pdf: Uint8Array, marker: string) => Buffer.from(pdf).includes(marker)
+
+  it("should tag the PDF by default", () => {
+    expect(has(renderPdf(md), "/StructTreeRoot")).toBe(true)
+  })
+
+  it("should drop the tags and shrink the file with pdfTags: false", () => {
+    const tagged = renderPdf(md)
+    const plain = renderPdf(md, { pdfTags: false })
+    expect(has(plain, "/StructTreeRoot")).toBe(false)
+    expect(plain.length).toBeLessThan(tagged.length)
+  })
+
+  it("should map --no-tags to pdfTags: false", () => {
+    expect(parseArgs(["doc.md", "--no-tags"]).noTags).toBe(true)
+    expect(resolveRun(parseArgs(["doc.md", "--no-tags"]), "# x", "/tmp/doc.md").options.pdfTags).toBe(false)
+    expect(resolveRun(parseArgs(["doc.md"]), "# x", "/tmp/doc.md").options.pdfTags).toBeUndefined()
+  })
+})

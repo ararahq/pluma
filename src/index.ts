@@ -15,6 +15,13 @@ export interface RenderOptions {
   allowRawTypst?: boolean
   /** Disable Markdown image references (used by hosted/multi-tenant wrappers). */
   allowImages?: boolean
+  /**
+   * Tag the PDF for accessibility (structure tree for screen readers and
+   * reading order). Defaults to true. `false` drops the tags: the file gets
+   * smaller (about a quarter on table-heavy documents) at the cost of
+   * accessibility, which suits machine-generated reports sent by email.
+   */
+  pdfTags?: boolean
 }
 
 export interface CloudSafeLogo {
@@ -85,7 +92,7 @@ const VIRTUAL_WORKSPACE = "/pluma-virtual"
 
 function compilePdf(
   source: string,
-  options: Pick<RenderOptions, "root" | "fontPaths"> & { virtualFiles?: Record<string, Uint8Array> },
+  options: Pick<RenderOptions, "root" | "fontPaths" | "pdfTags"> & { virtualFiles?: Record<string, Uint8Array> },
 ): Uint8Array {
   const virtualFiles = Object.entries(options.virtualFiles ?? {})
   const workspace = virtualFiles.length ? VIRTUAL_WORKSPACE : options.root
@@ -95,7 +102,7 @@ function compilePdf(
   })
   try {
     for (const [name, data] of virtualFiles) compiler.mapShadow(`${VIRTUAL_WORKSPACE}/${name}`, Buffer.from(data))
-    return compiler.pdf({ mainFileContent: source })
+    return compiler.pdf({ mainFileContent: source }, options.pdfTags === false ? { pdfTags: false } : undefined)
   } finally {
     compiler.evictCache(0)
   }

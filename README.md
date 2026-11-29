@@ -305,6 +305,7 @@ renderPdf(markdown, {
   fontPaths: ["./fonts"],  // directories with .ttf/.otf files
   root: "./docs",          // base dir for logo and image paths
   meta: { title: "Override frontmatter" },
+  pdfTags: false,          // skip accessibility tags: smaller file (default: tagged)
 })
 ```
 
