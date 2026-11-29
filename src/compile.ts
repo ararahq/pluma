@@ -1,9 +1,11 @@
 import { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler"
+import { compactPdf } from "./compact.js"
 
 export interface CompileOptions {
   root?: string
   fontPaths?: string[]
   pdfTags?: boolean
+  compact?: boolean
   virtualFiles?: Record<string, Uint8Array>
 }
 
@@ -30,7 +32,8 @@ export function compilePdfDocument(source: string, options: CompileOptions): Com
     const doc = compiled.result
     // On a compile error, let pdf() raise it: same message and type as before.
     if (!doc || compiled.hasError()) return { pdf: compiler.pdf({ mainFileContent: source }, pdfOptions), pageCount: 0 }
-    return { pdf: compiler.pdf(doc, pdfOptions), pageCount: doc.numOfPages }
+    const pdf = compiler.pdf(doc, pdfOptions)
+    return { pdf: options.compact ? compactPdf(pdf) : pdf, pageCount: doc.numOfPages }
   } finally {
     compiler.evictCache(0)
   }

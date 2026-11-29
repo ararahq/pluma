@@ -322,6 +322,7 @@ renderPdf(markdown, {
   root: "./docs",          // base dir for logo and image paths
   meta: { title: "Override frontmatter" },
   pdfTags: false,          // skip accessibility tags: smaller file (default: tagged)
+  compact: true,           // lossless object/xref streams: 10–30% smaller, much more on big tagged tables
 })
 ```
 

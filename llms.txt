@@ -99,6 +99,7 @@ pluma doc.md --typst --json   # {"ok":true,"typst":"..."}
                               # failures: {"ok":false,"error":{"message":"..."}}
 pluma doc.md --typst          # emit generated Typst source instead of compiling
 pluma doc.md --no-tags        # skip accessibility tags (smaller PDF)
+pluma doc.md --compact        # lossless compaction (object streams, smaller PDF)
 pluma doc.md -w               # watch mode, recompiles on save
 pluma doc.pdf                 # PDF -> doc.md
 pluma page.html -o page.md    # HTML -> Markdown
@@ -116,6 +117,7 @@ const pdf: Uint8Array = renderPdf(markdown, {
   fontPaths: ["./fonts"],   // dirs with .ttf/.otf
   root: "./docs",           // base dir for logo/image paths
   pdfTags: false,           // optional: skip accessibility tags (smaller file; default true)
+  compact: true,            // optional: lossless object/xref streams (smaller file; default false)
 })
 ```
 
