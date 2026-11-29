@@ -517,3 +517,30 @@ describe("render worker flags", () => {
     expect(workerExecArgv(["--eval=1", "--watch", "--conditions=dev"])).toEqual(["--conditions=dev"])
   })
 })
+
+describe("render entry point", () => {
+  it("should not reach the dataset/context engine or the PDF reader", () => {
+    const { readFileSync } = require("node:fs") as typeof import("node:fs")
+    const { dirname, resolve } = require("node:path") as typeof import("node:path")
+    const seen = new Set<string>()
+    const external = new Set<string>()
+    const walk = (file: string) => {
+      if (seen.has(file)) return
+      seen.add(file)
+      for (const [, spec] of readFileSync(file, "utf8").matchAll(/^(?:import|export)\s[^;]*?from\s+"([^"]+)"/gm)) {
+        if (spec.startsWith(".")) walk(resolve(dirname(file), spec.replace(/\.js$/, ".ts")))
+        else external.add(spec)
+      }
+    }
+    walk(resolve(import.meta.dir, "../src/render.ts"))
+    const local = [...seen].map((f) => f.split("/src/")[1])
+    expect(local.filter((f) => f.startsWith("context/") || f.startsWith("read/"))).toEqual([])
+    expect([...external].filter((d) => !d.startsWith("node:")).sort()).toEqual(["@myriaddreamin/typst-ts-node-compiler", "marked"])
+  })
+
+  it("should export the same render API from the main entry", async () => {
+    const render = await import("../src/render.js")
+    const main = await import("../src/index.js")
+    for (const name of Object.keys(render)) expect((main as Record<string, unknown>)[name]).toBe((render as Record<string, unknown>)[name])
+  })
+})

@@ -7,6 +7,25 @@
   "type": "module",
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./render": {
+      "types": "./dist/src/render.d.ts",
+      "default": "./dist/src/render.js"
+    },
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
+  "typesVersions": {
+    "*": {
+      "render": [
+        "dist/src/render.d.ts"
+      ]
+    }
+  },
   "bin": {
     "pluma": "dist/bin/pluma.js"
   },
