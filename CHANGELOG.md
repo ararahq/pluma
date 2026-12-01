@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Renders reuse the Typst compiler instead of creating one per PDF. Each new compiler kept about 4.5 MB of native memory for the life of the process, so a long-running server grew without bound (1,000 invoices: +4.4 GB, 16–18 ms each). Now one compiler per workspace and font set is kept (at most 8), its cache is trimmed after every render, and virtual files such as a cloud-safe logo are cleared before the next one. Same bytes out. 5,000 different one-page invoices through `renderPdfCloudSafe`: 34 → 299 MB, 0.33 ms each. Memory still grows by about 50 KB per render, so a server that renders hundreds of thousands of PDFs should still recycle its process now and then.
+
 ## 0.7.0 — 2026-11-29
 
 - `compact: true` (CLI: `--compact`) on `renderPdf` and `renderPdfAsync`: lossless compaction into compressed object streams and a compressed xref stream (PDF 1.5). Every object keeps its number and its exact bytes; pages, text, links and accessibility tags are unchanged (checked with qpdf 12, poppler and pluma's own reader, pixel for pixel). The pluma example gets 27% smaller, a 400-row tagged table 84% (393 → 65 KB), a 7-page report 23% (102 → 78 KB) in under a millisecond. With `renderPdfAsync` it runs on the worker thread too. Input the compactor does not recognise (encryption, incremental updates, headers older than 1.5) is returned untouched. Off by default.
