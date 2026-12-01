@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 — 2026-12-01
 
 - Renders reuse the Typst compiler instead of creating one per PDF. Each new compiler kept about 4.5 MB of native memory for the life of the process, so a long-running server grew without bound (1,000 invoices: +4.4 GB, 16–18 ms each). Now one compiler per workspace and font set is kept (at most 8), its cache is trimmed after every render, and virtual files such as a cloud-safe logo are cleared before the next one. Same bytes out. 5,000 different one-page invoices through `renderPdfCloudSafe`: 34 → 299 MB, 0.33 ms each. Memory still grows by about 50 KB per render, so a server that renders hundreds of thousands of PDFs should still recycle its process now and then.
 
